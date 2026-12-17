@@ -291,6 +291,103 @@ function renderStats() {
   }
 }
 
+// ---------- ログの保存・読み込み（CSV） ----------
+// 記録はスマホ内（localStorage）にしかないので、CSVファイルとして
+// 書き出して控えを取れるようにする。読み込みもできるので、
+// 機種変更や別端末への移行にも使える。
+function csvEscape(value) {
+  return `"${String(value).replaceAll('"', '""')}"`;
+}
+
+function exportCsv() {
+  if (sessions.length === 0) {
+    alert("まだ記録がありません。");
+    return;
+  }
+  const lines = [["完了日時", "やったこと", "集中時間（分）"].map(csvEscape).join(",")];
+  for (const session of sessions) {
+    lines.push(
+      [session.finishedAt, session.task || "", session.minutes].map(csvEscape).join(",")
+    );
+  }
+  // 先頭の \uFEFF は、Excelで開いたときの文字化け防止（BOM）
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  const today = new Date();
+  const stamp =
+    `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, "0")}` +
+    `${String(today.getDate()).padStart(2, "0")}`;
+  a.href = url;
+  a.download = `pomodoro-log-${stamp}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// CSVの1行を、引用符の中のカンマを区切らないように分解する
+function parseCsvLine(line) {
+  const cells = [];
+  let current = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        current += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      cells.push(current);
+      current = "";
+    } else {
+      current += ch;
+    }
+  }
+  cells.push(current);
+  return cells;
+}
+
+async function importCsv(file) {
+  const text = (await file.text()).replace(/^\uFEFF/, "");
+  const lines = text.split(/\r?\n/).filter((line) => line.trim() !== "");
+  // 同じ記録を2回読んでも増えないよう、既存の記録と照合する
+  const existing = new Set(
+    sessions.map((s) => `${s.finishedAt}|${s.task || ""}|${s.minutes}`)
+  );
+  let added = 0;
+  for (const line of lines.slice(1)) {
+    // 1行目は見出しなので飛ばす
+    const [finishedAt, task, minutesText] = parseCsvLine(line);
+    const minutes = parseInt(minutesText, 10);
+    if (!finishedAt || Number.isNaN(Date.parse(finishedAt)) || !Number.isFinite(minutes)) {
+      continue;
+    }
+    const key = `${finishedAt}|${task || ""}|${minutes}`;
+    if (existing.has(key)) continue;
+    existing.add(key);
+    sessions.push({ finishedAt, task: task || "", minutes });
+    added++;
+  }
+  sessions.sort((a, b) => a.finishedAt.localeCompare(b.finishedAt));
+  saveSessions();
+  renderStats();
+  alert(added > 0 ? `${added}件の記録を読み込みました。` : "新しい記録はありませんでした。");
+}
+
+$("exportCsvButton").addEventListener("click", exportCsv);
+$("importCsvButton").addEventListener("click", () => $("importCsvInput").click());
+$("importCsvInput").addEventListener("change", (event) => {
+  const file = event.target.files[0];
+  if (file) importCsv(file);
+  event.target.value = ""; // 同じファイルを続けて選べるようにする
+});
+
 // ---------- 設定パネル ----------
 const settingsDialog = $("settingsDialog");
 

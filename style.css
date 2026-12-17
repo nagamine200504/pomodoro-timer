@@ -225,6 +225,14 @@ button:active { transform: scale(0.97); }
 
 .empty-message { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
 
+.log-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.log-buttons .sub-button { flex: 1; }
+
 /* --- 設定ダイアログ --- */
 .settings-dialog {
   border: 1px solid var(--border);

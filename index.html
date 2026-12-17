@@ -54,6 +54,11 @@
       <h2>今日の集中</h2>
       <p class="stats-summary"><span id="todayCount">0</span> 回 ・ 合計 <span id="todayMinutes">0</span> 分</p>
       <div id="weekChart" class="week-chart" aria-label="直近7日間の集中回数"></div>
+      <div class="log-buttons">
+        <button id="exportCsvButton" class="sub-button" type="button">CSV保存</button>
+        <button id="importCsvButton" class="sub-button" type="button">CSV読込</button>
+        <input id="importCsvInput" type="file" accept=".csv,text/csv" hidden>
+      </div>
       <h3>最近の記録</h3>
       <ul id="recentList" class="recent-list"></ul>
       <p id="emptyMessage" class="empty-message">まだ記録がありません。最初の25分を始めてみましょう。</p>

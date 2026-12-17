@@ -9,7 +9,7 @@
 // 古いキャッシュが消えて、新しいファイルが保存され直す。
 // ============================================================
 
-const CACHE_NAME = "pomodoro-v4";
+const CACHE_NAME = "pomodoro-v5";
 const FILES_TO_CACHE = [
   ".",
   "index.html",
