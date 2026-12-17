@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <!-- スマホの画面幅に合わせるための設定 -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ポモドーロタイマー</title>
+  <meta name="description" content="25分集中と5分休憩を繰り返すポモドーロタイマー">
+  <meta name="theme-color" content="#e4572e">
+
+  <!-- PWA: ホーム画面に追加したときの名前・アイコン・表示方法は manifest が決める -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <!-- iPhone (Safari) 用のホーム画面アイコンと全画面表示 -->
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="ポモドーロ">
+
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="app-header">
+      <h1>ポモドーロタイマー</h1>
+      <button id="settingsButton" class="icon-button" type="button" aria-label="設定を開く">⚙</button>
+    </header>
+
+    <!-- 今やること -->
+    <label class="task-label" for="taskInput">今やること</label>
+    <input id="taskInput" class="task-input" type="text" placeholder="例：数学のレポート" autocomplete="off">
+
+    <!-- 円形タイマー: SVG の円の線を JavaScript で少しずつ消していく -->
+    <section class="timer" aria-live="polite">
+      <svg class="timer-ring" viewBox="0 0 200 200" role="img" aria-label="残り時間の円グラフ">
+        <circle class="ring-bg" cx="100" cy="100" r="88"></circle>
+        <circle id="ringProgress" class="ring-progress" cx="100" cy="100" r="88"></circle>
+      </svg>
+      <div class="timer-center">
+        <p id="phaseLabel" class="phase-label">集中</p>
+        <p id="timeLabel" class="time-label">25:00</p>
+        <p id="cycleLabel" class="cycle-label">1 / 4 回目</p>
+      </div>
+    </section>
+
+    <div class="controls">
+      <button id="resetButton" class="sub-button" type="button">リセット</button>
+      <button id="startPauseButton" class="main-button" type="button">スタート</button>
+      <button id="skipButton" class="sub-button" type="button">スキップ</button>
+    </div>
+
+    <!-- 今日の記録と直近7日間 -->
+    <section class="stats">
+      <h2>今日の集中</h2>
+      <p class="stats-summary"><span id="todayCount">0</span> 回 ・ 合計 <span id="todayMinutes">0</span> 分</p>
+      <div id="weekChart" class="week-chart" aria-label="直近7日間の集中回数"></div>
+      <h3>最近の記録</h3>
+      <ul id="recentList" class="recent-list"></ul>
+      <p id="emptyMessage" class="empty-message">まだ記録がありません。最初の25分を始めてみましょう。</p>
+    </section>
+  </main>
+
+  <!-- 設定パネル -->
+  <dialog id="settingsDialog" class="settings-dialog">
+    <form method="dialog">
+      <h2>設定</h2>
+      <label>集中（分）<input id="focusMinutes" type="number" min="1" max="180" step="1"></label>
+      <label>短い休憩（分）<input id="shortBreakMinutes" type="number" min="1" max="60" step="1"></label>
+      <label>長い休憩（分）<input id="longBreakMinutes" type="number" min="1" max="120" step="1"></label>
+      <label>長い休憩までの回数<input id="cyclesBeforeLongBreak" type="number" min="1" max="12" step="1"></label>
+      <label class="check-label"><input id="autoStart" type="checkbox"> 次のタイマーを自動で開始する</label>
+      <label class="check-label"><input id="soundOn" type="checkbox"> 終了音を鳴らす</label>
+      <div class="dialog-buttons">
+        <button id="closeSettingsButton" class="sub-button" type="button">閉じる</button>
+        <button id="saveSettingsButton" class="main-button" type="button">保存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
