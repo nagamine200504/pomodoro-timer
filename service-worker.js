@@ -9,12 +9,13 @@
 // 古いキャッシュが消えて、新しいファイルが保存され直す。
 // ============================================================
 
-const CACHE_NAME = "pomodoro-v5";
+const CACHE_NAME = "pomodoro-v6";
 const FILES_TO_CACHE = [
   ".",
   "index.html",
   "style.css",
   "app.js",
+  "firebase-config.js",
   "manifest.webmanifest",
   "icons/icon-192-v2.png",
   "icons/icon-512-v2.png",

@@ -36,10 +36,23 @@ function saveSettings() {
 }
 
 // ---------- 記録（完了した集中セッション） ----------
-// 1件 = { finishedAt: ISO文字列, minutes: 数値, task: 文字列 }
+// 1件 = { id: 文字列, finishedAt: ISO文字列, minutes: 数値, task: 文字列 }
+// id は端末間同期で「同じ記録かどうか」を見分けるための目印
+function makeSessionId() {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 function loadSessions() {
   try {
-    return JSON.parse(localStorage.getItem("pomodoro-sessions")) || [];
+    const loaded = JSON.parse(localStorage.getItem("pomodoro-sessions")) || [];
+    // id がない古い記録には、内容から決まる id を付ける
+    // （どの端末で付けても同じ id になるので、同期で重複しない）
+    for (const session of loaded) {
+      if (!session.id) {
+        session.id = `legacy-${session.finishedAt}-${session.minutes}-${session.task || ""}`;
+      }
+    }
+    return loaded;
   } catch {
     return [];
   }
@@ -170,12 +183,15 @@ function finishPhase() {
 
   if (finished === "focus") {
     // 完了した集中だけを記録する（スキップでは記録しない）
-    sessions.push({
+    const session = {
+      id: makeSessionId(),
       finishedAt: new Date().toISOString(),
       minutes: settings.focusMinutes,
       task: taskInput.value.trim(),
-    });
+    };
+    sessions.push(session);
     saveSessions();
+    upsertSessionToCloud(session);
     renderStats();
   }
 
@@ -283,6 +299,7 @@ function renderStats() {
     deleteButton.addEventListener("click", () => {
       sessions = sessions.filter((s) => s !== session);
       saveSessions();
+      deleteSessionFromCloud(session.id);
       renderStats();
     });
 
@@ -371,7 +388,14 @@ async function importCsv(file) {
     const key = `${finishedAt}|${task || ""}|${minutes}`;
     if (existing.has(key)) continue;
     existing.add(key);
-    sessions.push({ finishedAt, task: task || "", minutes });
+    const session = {
+      id: `legacy-${finishedAt}-${minutes}-${task || ""}`,
+      finishedAt,
+      task: task || "",
+      minutes,
+    };
+    sessions.push(session);
+    upsertSessionToCloud(session);
     added++;
   }
   sessions.sort((a, b) => a.finishedAt.localeCompare(b.finishedAt));
@@ -417,6 +441,7 @@ $("saveSettingsButton").addEventListener("click", () => {
     soundOn: $("soundOn").checked,
   };
   saveSettings();
+  uploadSettingsToCloud();
   if (state.cycle > settings.cyclesBeforeLongBreak) state.cycle = settings.cyclesBeforeLongBreak;
   if (!state.running) setPhase(state.phase); // 止まっているときは新しい長さを反映
   settingsDialog.close();
@@ -444,6 +469,218 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+// ============================================================
+// 端末間の同期（Firebase）
+//
+// 仕組みは家計簿アプリと同じ:
+// - ログインすると、クラウド（Firestore）の自分の記録を
+//   リアルタイムで受け取る（onSnapshot）
+// - この端末にだけある記録（ログイン前に付けたもの）は
+//   初回に自動でアップロードする
+// - 記録・削除・設定変更のたびにクラウドへも送る
+// - ログインしていない間は今までどおり端末内だけで動く
+//
+// 「同期済みID」は、クラウドにあると分かっている記録のID一覧。
+// 別の端末で削除された記録を、古い端末が復活させないための目印。
+// ============================================================
+
+const SYNCED_IDS_KEY = "pomodoro-synced-ids-v1";
+let currentUser = null;
+let firestoreDb = null;
+let unsubscribeSessions = null;
+let unsubscribeSettings = null;
+let syncedIds = new Set();
+try {
+  syncedIds = new Set(JSON.parse(localStorage.getItem(SYNCED_IDS_KEY) || "[]"));
+} catch {
+  syncedIds = new Set();
+}
+
+const syncEl = {
+  status: $("syncStatus"),
+  loginForm: $("syncLoginForm"),
+  emailInput: $("syncEmailInput"),
+  passwordInput: $("syncPasswordInput"),
+  error: $("syncError"),
+  userInfo: $("syncUserInfo"),
+  userEmail: $("syncUserEmail"),
+};
+
+function saveSyncedIds() {
+  localStorage.setItem(SYNCED_IDS_KEY, JSON.stringify([...syncedIds]));
+}
+
+function sessionsCollection() {
+  return firestoreDb.collection("users").doc(currentUser.uid).collection("sessions");
+}
+
+function settingsDoc() {
+  return firestoreDb.collection("users").doc(currentUser.uid).collection("settings").doc("app");
+}
+
+function upsertSessionToCloud(session) {
+  if (!currentUser || !firestoreDb) return;
+  syncedIds.add(session.id);
+  saveSyncedIds();
+  sessionsCollection()
+    .doc(session.id)
+    .set({ ...session, updatedAt: Date.now() })
+    .catch(() => setSyncStatus("同期に失敗しました。通信を確認してください。"));
+}
+
+function deleteSessionFromCloud(id) {
+  syncedIds.delete(id);
+  saveSyncedIds();
+  if (!currentUser || !firestoreDb) return;
+  sessionsCollection()
+    .doc(id)
+    .delete()
+    .catch(() => setSyncStatus("同期に失敗しました。通信を確認してください。"));
+}
+
+function uploadSettingsToCloud() {
+  if (!currentUser || !firestoreDb) return;
+  settingsDoc()
+    .set({ ...settings, updatedAt: Date.now() })
+    .catch(() => setSyncStatus("同期に失敗しました。通信を確認してください。"));
+}
+
+function setSyncStatus(message) {
+  syncEl.status.textContent = message;
+}
+
+function showSyncError(message) {
+  syncEl.error.textContent = message;
+  syncEl.error.hidden = !message;
+}
+
+function syncErrorMessage(error) {
+  const messages = {
+    "auth/invalid-email": "メールアドレスの形が正しくありません。",
+    "auth/weak-password": "パスワードは6文字以上にしてください。",
+    "auth/email-already-in-use": "このメールアドレスは登録済みです。「ログイン」を押してください。",
+    "auth/invalid-credential": "メールアドレスかパスワードが違います。",
+    "auth/user-not-found": "このメールアドレスは未登録です。「新規登録」を押してください。",
+    "auth/wrong-password": "パスワードが違います。",
+    "auth/network-request-failed": "通信に失敗しました。ネット接続を確認してください。",
+  };
+  return messages[error.code] || `失敗しました（${error.code || error.message}）`;
+}
+
+function initSync() {
+  if (!window.FIREBASE_CONFIG || !window.firebase) {
+    setSyncStatus("同期はまだ設定されていません。記録はこの端末だけに保存されます。");
+    syncEl.loginForm.hidden = true;
+    return;
+  }
+
+  try {
+    firebase.initializeApp(window.FIREBASE_CONFIG);
+    firestoreDb = firebase.firestore();
+  } catch {
+    setSyncStatus("同期の初期化に失敗しました。アプリを開き直してみてください。");
+    return;
+  }
+  firestoreDb.enablePersistence().catch(() => {});
+
+  const authTimeout = setTimeout(() => {
+    if (syncEl.status.textContent === "同期の状態を確認中…") {
+      setSyncStatus("同期の確認に時間がかかっています。通信を確認して、アプリを開き直してみてください。");
+    }
+  }, 10000);
+
+  firebase.auth().onAuthStateChanged((user) => {
+    clearTimeout(authTimeout);
+    currentUser = user;
+    if (unsubscribeSessions) unsubscribeSessions();
+    if (unsubscribeSettings) unsubscribeSettings();
+    unsubscribeSessions = null;
+    unsubscribeSettings = null;
+
+    if (!user) {
+      syncEl.loginForm.hidden = false;
+      syncEl.userInfo.hidden = true;
+      setSyncStatus("ログインすると、ほかの端末と自動で同期されます。今はこの端末だけに保存されています。");
+      return;
+    }
+
+    syncEl.loginForm.hidden = true;
+    syncEl.userInfo.hidden = false;
+    syncEl.userEmail.textContent = user.email;
+    setSyncStatus("同期中…");
+
+    unsubscribeSessions = sessionsCollection().onSnapshot(
+      (snapshot) => {
+        const cloudSessions = snapshot.docs.map((doc) => ({ ...doc.data(), id: doc.id }));
+        const cloudIds = new Set(cloudSessions.map((session) => session.id));
+        const localOnly = sessions.filter(
+          (session) => !cloudIds.has(session.id) && !syncedIds.has(session.id)
+        );
+        for (const session of localOnly) upsertSessionToCloud(session);
+
+        sessions = [...cloudSessions, ...localOnly].sort((a, b) =>
+          a.finishedAt.localeCompare(b.finishedAt)
+        );
+        syncedIds = new Set([...cloudIds, ...localOnly.map((session) => session.id)]);
+        saveSyncedIds();
+        saveSessions();
+        renderStats();
+        setSyncStatus("同期済み。ほかの端末でも同じ記録が見えます。");
+      },
+      () => setSyncStatus("同期に失敗しました。通信を確認してください。")
+    );
+
+    unsubscribeSettings = settingsDoc().onSnapshot(
+      (doc) => {
+        if (!doc.exists) {
+          // クラウドにまだ設定がなければ、この端末の設定を上げる
+          uploadSettingsToCloud();
+          return;
+        }
+        const cloud = doc.data();
+        const next = { ...DEFAULT_SETTINGS };
+        for (const key of Object.keys(DEFAULT_SETTINGS)) {
+          if (cloud[key] !== undefined) next[key] = cloud[key];
+        }
+        if (JSON.stringify(next) !== JSON.stringify(settings)) {
+          settings = next;
+          saveSettings();
+          if (!state.running) setPhase(state.phase);
+          else render();
+        }
+      },
+      () => setSyncStatus("同期に失敗しました。通信を確認してください。")
+    );
+  });
+
+  const signIn = async (register) => {
+    showSyncError("");
+    const email = syncEl.emailInput.value.trim();
+    const password = syncEl.passwordInput.value;
+    if (!email || !password) {
+      showSyncError("メールアドレスとパスワードを入れてください。");
+      return;
+    }
+    try {
+      if (register) {
+        await firebase.auth().createUserWithEmailAndPassword(email, password);
+      } else {
+        await firebase.auth().signInWithEmailAndPassword(email, password);
+      }
+      syncEl.passwordInput.value = "";
+    } catch (error) {
+      showSyncError(syncErrorMessage(error));
+    }
+  };
+
+  $("loginButton").addEventListener("click", () => signIn(false));
+  $("registerButton").addEventListener("click", () => signIn(true));
+  $("logoutButton").addEventListener("click", () => {
+    firebase.auth().signOut();
+  });
+}
+
 // ---------- 最初の表示 ----------
 render();
 renderStats();
+initSync();
