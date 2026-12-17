@@ -9,15 +9,15 @@
 // 古いキャッシュが消えて、新しいファイルが保存され直す。
 // ============================================================
 
-const CACHE_NAME = "pomodoro-v3";
+const CACHE_NAME = "pomodoro-v4";
 const FILES_TO_CACHE = [
   ".",
   "index.html",
   "style.css",
   "app.js",
   "manifest.webmanifest",
-  "icons/icon-192.png",
-  "icons/icon-512.png",
+  "icons/icon-192-v2.png",
+  "icons/icon-512-v2.png",
 ];
 
 // インストール時: ファイルをまとめてキャッシュする

@@ -221,7 +221,7 @@ function notifyFinished(finishedPhase) {
   const message =
     finishedPhase === "focus" ? "集中おつかれさま！休憩しましょう" : "休憩おわり。次の集中を始めましょう";
   if ("Notification" in window && Notification.permission === "granted") {
-    new Notification("ポモドーロタイマー", { body: message, icon: "icons/icon-192.png" });
+    new Notification("ポモドーロタイマー", { body: message, icon: "icons/icon-192-v2.png" });
   }
 }
 
