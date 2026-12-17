@@ -56,7 +56,7 @@ PWAは「https のURLで公開されている」ことがインストールの�
 4. `nextPhase()` … フェーズ遷移のルール（4回目で長い休憩）
 5. `loadSettings` / `loadSessions` … localStorage への保存と読み込み
 6. `service-worker.js` … キャッシュの仕組み。ファイルを更新したら `CACHE_NAME` の数字を上げること
-7. `style.css` … CSS変数で集中=赤系／休憩=緑系に切り替わる仕組み
+7. `style.css` … CSS変数で集中=グレー青／休憩=セージ緑に切り替わる仕組み
 
 ## 次に足すなら（未実装のアイデア）
 

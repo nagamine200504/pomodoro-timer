@@ -1,1 +1,32 @@
-{"background_color":"#fff8f3","description":"25分集中と5分休憩を繰り返すポモドーロタイマー","display":"standalone","icons":[{"purpose":"any","sizes":"192x192","src":"icons/icon-192.png","type":"image/png"},{"purpose":"any","sizes":"512x512","src":"icons/icon-512.png","type":"image/png"},{"purpose":"maskable","sizes":"512x512","src":"icons/icon-512.png","type":"image/png"}],"lang":"ja","name":"ポモドーロタイマー","orientation":"portrait","scope":".","short_name":"ポモドーロ","start_url":".","theme_color":"#e4572e"}
+{
+  "background_color": "#f4f5f4",
+  "description": "25分集中と5分休憩を繰り返すポモドーロタイマー",
+  "display": "standalone",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "icons/icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "icons/icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "icons/icon-512.png",
+      "type": "image/png"
+    }
+  ],
+  "lang": "ja",
+  "name": "ポモドーロタイマー",
+  "orientation": "portrait",
+  "scope": ".",
+  "short_name": "ポモドーロ",
+  "start_url": ".",
+  "theme_color": "#7a8b99"
+}

@@ -1,38 +1,40 @@
 /* ============================================================
    style.css — 見た目の担当
    色は CSS 変数（--名前）にまとめてある。ここを変えると
-   アプリ全体の色が変わる。集中=赤系、休憩=緑系に切り替わるのは
+   アプリ全体の色が変わる。集中=グレー青、休憩=セージ緑に切り替わるのは
    body の data-phase 属性を見て変数を上書きしているため。
    ============================================================ */
 
 :root {
-  --accent: #e4572e;        /* 集中フェーズの色 */
-  --bg: #fff8f3;
+  --accent: #7a8b99;        /* 集中フェーズの色（落ち着いたグレー青） */
+  --bg: #f4f5f4;
   --surface: #ffffff;
-  --text: #2b211c;
-  --muted: #8a7a72;
-  --border: #f0ddd2;
+  --text: #33383b;
+  --muted: #8b9499;
+  --border: #e2e6e4;
 }
 
 body[data-phase="shortBreak"],
 body[data-phase="longBreak"] {
-  --accent: #2e9e6b;        /* 休憩フェーズの色 */
-  --bg: #f2fbf6;
-  --border: #d3ecdd;
+  --accent: #7d9b8a;        /* 休憩フェーズの色（やわらかいセージ緑） */
+  --bg: #f2f5f2;
+  --border: #dde7de;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #1d1714;
-    --surface: #2a211d;
-    --text: #f5ece7;
-    --muted: #b3a29a;
-    --border: #45362f;
+    --accent: #9db2c0;
+    --bg: #1c1f20;
+    --surface: #262a2c;
+    --text: #eceff0;
+    --muted: #a3adb2;
+    --border: #383e40;
   }
   body[data-phase="shortBreak"],
   body[data-phase="longBreak"] {
-    --bg: #14201a;
-    --border: #274435;
+    --accent: #a3c2ae;
+    --bg: #1b211d;
+    --border: #33413a;
   }
 }
 
